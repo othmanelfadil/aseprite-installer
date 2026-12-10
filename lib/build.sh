@@ -36,7 +36,7 @@ fetch_source() {
     else
         log_step "cloning aseprite"
         mkdir -p "$(dirname "$source_dir")"
-        run_logged git clone --progress "$ASEPRITE_REPO_URL" "$source_dir"
+        run_logged git clone --filter=blob:none --progress "$ASEPRITE_REPO_URL" "$source_dir"
     fi
 
     if [[ -z "$ref" ]]; then
