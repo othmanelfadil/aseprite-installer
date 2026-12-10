@@ -8,6 +8,7 @@ source "$SCRIPT_DIR/lib/os-detect.sh"
 source "$SCRIPT_DIR/lib/deps.sh"
 source "$SCRIPT_DIR/lib/skia.sh"
 source "$SCRIPT_DIR/lib/build.sh"
+source "$SCRIPT_DIR/lib/desktop.sh"
 
 install_error_trap
 
@@ -174,29 +175,7 @@ link_version "$version_dir"
 echo "$build_id" > "$MARKER_FILE"
 
 if [[ "$OS_KIND" == "linux" ]]; then
-    desktop_dir="$HOME/.local/share/applications"
-    hicolor_dir="$HOME/.local/share/icons/hicolor"
-    icon_dir="$hicolor_dir/256x256/apps"
-    mkdir -p "$desktop_dir" "$icon_dir"
-    icon_src="$SOURCE_DIR/data/icons/ase256.png"
-    if [[ -f "$icon_src" ]]; then
-        cp -f "$icon_src" "$icon_dir/aseprite.png"
-    fi
-    cat > "$desktop_dir/aseprite.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Aseprite
-Comment=Animated sprite editor & pixel art tool
-Exec=$BIN_DIR/aseprite %f
-Icon=aseprite
-Terminal=false
-Categories=Graphics;2DGraphics;RasterGraphics;
-EOF
-
-    if has_cmd update-desktop-database; then
-         update-desktop-database "$desktop_dir" >/dev/null 2>&1 || true
-    fi
-
+    install_desktop_entry "$SOURCE_DIR" "$BIN_DIR/aseprite"
 fi
 
 log_ok "aseprite ${RESOLVED_REF} installed -> ${BIN_DIR}/aseprite"

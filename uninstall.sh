@@ -5,6 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/skia.sh"
+source "$SCRIPT_DIR/lib/desktop.sh"
 
 PREFIX="${PREFIX:-$HOME/.local/share/aseprite-installer}"
 BIN_DIR="${BIN_DIR:-$HOME/.local/bin}"
@@ -39,10 +40,7 @@ elif [[ -e "$bin" || -L "$bin" ]]; then
     log_warn "leaving $bin alone, it wasn't installed by this script"
 fi
 
-desktop_file="$HOME/.local/share/applications/aseprite.desktop"
-if grep -qsF "$bin" "$desktop_file"; then
-    rm -f "$desktop_file" "$HOME/.local/share/icons/hicolor/256x256/apps/aseprite.png"
-fi
+remove_desktop_entry "$bin"
 
 if [[ -d "$PREFIX/versions" ]]; then
     rm -rf "$PREFIX/versions"
