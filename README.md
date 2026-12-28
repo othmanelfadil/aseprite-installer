@@ -107,7 +107,6 @@ curl -fsSL https://othmanelfadil.github.io/aseprite-build-script/get.sh | bash -
 - **The build failed:** the last lines of the log are printed when a build fails. The full output is in `~/.local/share/aseprite-installer/install.log`, and `--verbose` shows it live.
 - **`aseprite: command not found`:** the installer warns if `~/.local/bin` isn't on your `PATH`, and prints the line to add.
 - **Something still looks broken after switching versions:** run with `--reinstall`.
-````
 
 ## License
 
