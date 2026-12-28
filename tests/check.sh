@@ -36,6 +36,8 @@ make_stub() {
 
 mkdir -p "$STUBS"
 make_stub clang
+make_stub xcrun 'echo /fake/sdk'
+make_stub uname 'case "$1" in -s) echo "${FAKE_UNAME_S:-Linux}" ;; -m) echo "${FAKE_UNAME_M:-x86_64}" ;; esac'
 make_stub cmake
 make_stub curl '[[ -z "${FAKE_CURL_FAIL:-}" ]] || exit 22
 while [[ $# -gt 0 ]]; do [[ "$1" == -o ]] && : >"$2"; shift; done'
@@ -51,11 +53,28 @@ git init -q -b main "$ORIGIN"
 mkdir -p "$ORIGIN/laf/misc" "$ORIGIN/data/icons"
 echo m000-test >"$ORIGIN/laf/misc/skia-tag.txt"
 : >"$ORIGIN/data/icons/ase256.png"
+mkdir -p "$ORIGIN/src/desktop/linux/mime"
+printf '[Desktop Entry]\nExec=aseprite %%U\nTryExec=aseprite\n' >"$ORIGIN/src/desktop/linux/aseprite.desktop"
+: >"$ORIGIN/src/desktop/linux/mime/aseprite.xml"
 git_origin add -A
 git_origin commit -qm one
 git_origin tag v1.0.0
 git_origin commit -q --allow-empty -m two
 git_origin tag v2.0.0
+git_origin branch dev
+
+git_origin checkout -q -b fake-auto
+cat >"$ORIGIN/build.sh" <<'EOS'
+#!/bin/sh
+# stands in for upstream's build.sh, which exits 0 even when the build fails
+[ -n "$FAKE_NINJA_FAIL" ] && exit 0
+mkdir -p build/bin/data
+echo built >build/bin/aseprite
+EOS
+chmod +x "$ORIGIN/build.sh"
+git_origin add -A
+git_origin commit -qm fake-auto
+git_origin checkout -q main
 
 new_home() {
     HOMES=$((HOMES + 1))
@@ -67,6 +86,7 @@ new_home() {
 run_install() {
     env -i HOME="$TEST_HOME" PATH="$STUBS:$PATH" ASEPRITE_REPO_URL="$ORIGIN" \
         "FAKE_NINJA_FAIL=${FAKE_NINJA_FAIL:-}" "FAKE_CURL_FAIL=${FAKE_CURL_FAIL:-}" \
+        "FAKE_UNAME_S=${FAKE_UNAME_S:-}" "FAKE_UNAME_M=${FAKE_UNAME_M:-}" \
         "$ROOT/install.sh" -y --skip-deps "$@" >"$TEST_HOME/out.log" 2>&1
 }
 
@@ -110,6 +130,80 @@ run_install --uninstall
 check "--uninstall exits 0" is_eq "$?" 0
 check "--uninstall removes the binary" failed bin_works
 check "--uninstall doesn't build" is_eq "$(ninja_runs)" 1
+
+new_home
+run_install --ref dev
+git_origin checkout -q dev
+git_origin commit -q --allow-empty -m three
+git_origin checkout -q main
+run_install --ref dev
+check "--ref on a branch picks up new commits" is_eq "$(ninja_runs)" 2
+
+new_home
+run_install --ref v1.0.0
+run_install --debug --ref v1.0.0
+check "--debug rebuilds an installed version" is_eq "$(ninja_runs)" 2
+
+new_home
+run_install --ref v1.0.0
+run_install --ref v2.0.0
+run_install --ref v1.0.0
+check "going back to a built version relinks it" is_eq "$(installed_ref)" v1.0.0
+check "going back to a built version doesn't rebuild" is_eq "$(ninja_runs)" 2
+
+new_home
+mkdir -p "$TEST_HOME/.local/bin"
+run_install --prefix "$TEST_HOME/custom"
+ln -sf /usr/bin/true "$TEST_HOME/.local/bin/aseprite"
+run_install --prefix "$TEST_HOME/custom" --uninstall
+check "uninstall leaves a binary it didn't install" is_eq "$(readlink "$TEST_HOME/.local/bin/aseprite")" /usr/bin/true
+
+new_home
+(cd "$TEST_HOME" && run_install --prefix relative)
+check "relative --prefix gives a working link" bin_works
+
+new_home
+FAKE_UNAME_M=aarch64 run_install
+check "linux arm64 is rejected" failed is_eq "$?" 0
+check "linux arm64 stops before downloading" is_eq "$(grep -c '^curl ' "$TEST_HOME/calls.log")" 0
+
+new_home
+FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install
+check "macos install exits 0" is_eq "$?" 0
+check "macos asks for the right skia" grep -q 'Skia-macOS-Release-arm64.zip' "$TEST_HOME/calls.log"
+check "macos passes the sysroot to cmake" grep -q 'CMAKE_OSX_SYSROOT=/fake/sdk' "$TEST_HOME/calls.log"
+check "macos installs a wrapper, not a symlink" failed test -L "$TEST_HOME/.local/bin/aseprite"
+check "macos wrapper points at the real binary" grep -q 'versions/v2.0.0/aseprite' "$TEST_HOME/.local/bin/aseprite"
+FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install --uninstall
+check "macos uninstall removes the wrapper" failed bin_works
+
+new_home
+FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install --ref fake-auto
+check "macos uses build.sh --auto" is_eq "$(ninja_runs)" 0
+check "macos links skia under the name upstream expects" test -L "$TEST_HOME/deps/skia-m000"
+FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 FAKE_NINJA_FAIL=1 run_install --reinstall --ref fake-auto
+check "macos catches build.sh failing silently" failed is_eq "$?" 0
+FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install --uninstall --purge
+check "--purge removes the ~/deps link" failed test -L "$TEST_HOME/deps/skia-m000"
+check "--purge removes the prefix" failed test -e "$TEST_HOME/.local/share/aseprite-installer"
+
+new_home
+run_install
+desktop="$TEST_HOME/.local/share/applications/aseprite.desktop"
+check "launcher runs the installed binary" grep -q "^Exec=\"$TEST_HOME/.local/bin/aseprite\" %U" "$desktop"
+run_install --uninstall
+check "uninstall removes the launcher" failed test -f "$desktop"
+
+self="$WORK/self"
+mkdir -p "$self" "$WORK/tmp"
+cp -R "$ROOT/get.sh" "$ROOT/install.sh" "$ROOT/uninstall.sh" "$ROOT/lib" "$self/"
+git init -q -b main "$self"
+git -C "$self" add -A
+git -C "$self" -c user.name=smoke -c user.email=smoke@example.invalid commit -qm self
+env -i HOME="$WORK" PATH="$PATH" TMPDIR="$WORK/tmp" ASEPRITE_INSTALLER_REPO="$self" \
+    bash -s -- --help <"$ROOT/get.sh" >/dev/null 2>&1
+check "get.sh exits 0" is_eq "$?" 0
+check "get.sh removes its temp dir" is_eq "$(find "$WORK/tmp" -mindepth 1 | wc -l | tr -d ' ')" 0
 
 echo
 if [[ "$FAILURES" -gt 0 ]]; then
