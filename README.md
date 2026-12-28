@@ -3,7 +3,7 @@
 Neatly builds Aseprite from source on linux or macOS.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/othmanelfadil/aseprite-build-script/main/get.sh | bash
+curl -fsSL https://othmanelfadil.github.io/aseprite-build-script/get.sh | bash
 ```
 That fetches a remote script which clones this repo into a temp directory and runs the real installer from there. If you'd rather read the code before running it, (which is a reasonable thing to want for anything piped into bash),clone it yourself instead and run it locally:
 
@@ -65,7 +65,7 @@ A few examples:
 Flags pass through the curl install too, after `bash -s --`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/othmanelfadil/aseprite-build-script/main/get.sh | bash -s -- -y -j 8
+curl -fsSL https://othmanelfadil.github.io/aseprite-build-script/get.sh | bash -s -- -y -j 8
 ```
 
 ## How it builds
@@ -99,7 +99,7 @@ curl -fsSL https://raw.githubusercontent.com/othmanelfadil/aseprite-build-script
 If you installed with curl you won't have `uninstall.sh`, so use the same one-liner with `--uninstall`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/othmanelfadil/aseprite-build-script/main/get.sh | bash -s -- --uninstall
+curl -fsSL https://othmanelfadil.github.io/aseprite-build-script/get.sh | bash -s -- --uninstall
 ```
 
 ## Troubleshooting
