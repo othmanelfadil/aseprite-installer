@@ -27,3 +27,22 @@ jobs:
       - name: Run tests
         if: ${{ !cancelled() }}
         run: bash tests/check.sh
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the system bash
+        # macos ships bash 3.2, which is what users get, so put it first on PATH
+        run: |
+          mkdir -p "$RUNNER_TEMP/shim"
+          ln -sf /bin/bash "$RUNNER_TEMP/shim/bash"
+          echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
+      - name: Show bash version
+        run: bash --version | head -n1
+      - name: Check syntax
+        run: for f in install.sh uninstall.sh get.sh lib/*.sh tests/*.sh; do bash -n "$f"; done
+      - name: Run tests
+        if: ${{ !cancelled() }}
+        run: bash tests/check.sh
