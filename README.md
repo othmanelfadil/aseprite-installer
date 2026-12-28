@@ -18,11 +18,12 @@ This Clones the Aseprite repo, then installs whatever build packages are missing
 ## Is this actually allowed?
 
 TLDR Yes. 
-lONG VERSION: Aseprite's EULA restricts handing out pre-built binaries. Compiling the source yourself is the documented, supported path; the project's own INSTALL.md explains how to do it, and ships `build.sh`/`build.cmd` scripts for it. This script automates the same steps from INSTALL.md and never downloads or redistributes a built copy of Aseprite.
+
+long version: Aseprite's EULA restricts handing out pre-built binaries. Compiling the source yourself is the documented, supported path; the project's own INSTALL.md explains how to do it, and ships `build.sh`/`build.cmd` scripts for it. This script automates the same steps from INSTALL.md and never downloads or redistributes a built copy of Aseprite.
 
 ## Requirements
 
-- Linux or macOS. On Linux, detection goes by package manager family not by the exact distro name so Fedora/Debian/Arch/openSUSE and so on, are all covered with their derivatives.
+- Linux (x64 or x86) or macOS (Intel or Apple Silicon). On Linux, detection goes by package manager family not by the exact distro name so Fedora/Debian/Arch/openSUSE and so on, are all covered with their derivatives. Linux on arm64 isn't supported because upstream has no prebuilt Skia for it. (future feature?)
 - about 10 Gb of free disk space.
 - sudo, to install missing packages (they vary per distro).
 - git and curl.
@@ -38,13 +39,15 @@ Windows support is currently in the works as Aseprite needs Visual Studio 2022 t
 | Flag | Description |
 |---|---|
 | `-y`, `--yes` | Don't ask for confirmation |
-| `-v`, `--ref <tag>` | Build this tag/branch instead of the latest release |
+| `-r`, `--ref <ref>` | Build this tag/branch instead of the latest release |
 | `-j`, `--jobs <N>` | Parallel build jobs for ninja |
 | `--prefix <dir>` | Where to install (default `~/.local/share/aseprite-installer`) |
 | `--skip-deps` | Don't touch OS packages |
 | `--reinstall` | Rebuild even if this ref is already installed |
 | `--debug` | Debug build instead of RelWithDebInfo |
 | `--uninstall` | Remove the installed build and exit |
+| `--purge` | With `--uninstall`, also remove the source and cached Skia |
+| `-v`, `--verbose` | Show build output live |
 | `-h`, `--help` | Usage |
 
 A few examples:
@@ -56,6 +59,9 @@ A few examples:
 ./install.sh --ref main       # main branch
 ```
 
+> [!NOTE]
+> `ASEPRITE_PREFIX` does the same job as `--prefix`, and `ASEPRITE_BIN_DIR` changes where the `aseprite` command goes (default `~/.local/bin`).
+
 Flags pass through the curl install too, after `bash -s --`:
 
 ```sh
@@ -66,9 +72,9 @@ curl -fsSL https://raw.githubusercontent.com/othmanelfadil/aseprite-build-script
 
 1. Installs missing packages for your distro.
 2. Clones (or updates) `aseprite/aseprite` and checks out the resolved ref.
-3. Reads the required Skia version from `laf/misc/skia-tag.txt`, then builds the download URL the same way Aseprite's own `skia-url.sh` does, and caches the archive.
-4. Compiles. On Linux this is a direct `cmake` + `ninja` call using the flags INSTALL.md documents for Linux, notably `-stdlib=libstdc++`, which the prebuilt Skia needs to link correctly. On macOS it use Aseprite's own `build.sh --auto`, since that platform doesn't have the stdlib mismatch problem, and upstream's script tracks Xcode/SDK changes better than a hardcoded flag list would.
-5. Copies the binary into a versioned directory and symlinks it in.
+3. Reads the required Skia version from `laf/misc/skia-tag.txt`, then builds the download URL the same way Aseprite's own `skia-url.sh` does, and caches the extracted library.
+4. Compiles. On Linux this is a direct `cmake` + `ninja` call using the flags INSTALL.md documents for Linux, notably `-stdlib=libstdc++`, which the prebuilt Skia needs to link correctly. On macOS it uses Aseprite's own `build.sh --auto`, since that platform doesn't have the stdlib mismatch problem, and upstream's script tracks Xcode/SDK changes better than a hardcoded flag list would. `--debug` builds use `cmake` and `ninja` directly there, because `--auto` only does release builds.
+5. Copies the binary into a versioned directory and links it in. On macOS that link is a small wrapper script, so Aseprite can find its `data` folder.
 
 ## Where things end up
 
@@ -76,8 +82,9 @@ curl -fsSL https://raw.githubusercontent.com/othmanelfadil/aseprite-build-script
 ~/.local/share/aseprite-installer/
 ├── src/            cloned source, reused on later runs
 ├── versions/<ref>/  built binary + data for each version you've built
-└── installed-ref     which one is currently linked
-~/.local/bin/aseprite  symlink to the current version
+├── installed-ref     which one is currently linked
+└── install.log       full output of the last run
+~/.local/bin/aseprite  link to the current version
 ~/.cache/aseprite-installer/skia/  cached Skia downloads
 ~/.local/share/applications/aseprite.desktop  Linux launcher
 ```
@@ -88,6 +95,19 @@ curl -fsSL https://raw.githubusercontent.com/othmanelfadil/aseprite-build-script
 ./uninstall.sh            # remove the binary, symlink, desktop file
 ./uninstall.sh --purge    # also wipe the cloned source and cached Skia
 ```
+
+If you installed with curl you won't have `uninstall.sh`, so use the same one-liner with `--uninstall`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/othmanelfadil/aseprite-build-script/main/get.sh | bash -s -- --uninstall
+```
+
+## Troubleshooting
+
+- **The build failed:** the last lines of the log are printed when a build fails. The full output is in `~/.local/share/aseprite-installer/install.log`, and `--verbose` shows it live.
+- **`aseprite: command not found`:** the installer warns if `~/.local/bin` isn't on your `PATH`, and prints the line to add.
+- **Something still looks broken after switching versions:** run with `--reinstall`.
+````
 
 ## License
 
