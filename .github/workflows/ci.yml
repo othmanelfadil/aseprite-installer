@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths-ignore: ['**.md', LICENSE]
   pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -29,6 +31,8 @@ jobs:
         run: bash tests/check.sh
 
   macos:
+    # macos runners queue slowly, so pushes to main skip this and only prs and the weekly run use it
+    if: ${{ github.event_name != 'push' }}
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
