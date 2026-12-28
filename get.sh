@@ -3,7 +3,7 @@
 set -euo pipefail
 
 main() {
-    local repo_url="${ASEPRITE_INSTALLER_REPO:-https://github.com/othmanelfadil/aseprite-build-script.git}"
+    local repo_url="${ASEPRITE_INSTALLER_REPO:-https://github.com/othmanelfadil/aseprite-installer.git}"
     local ref="${ASEPRITE_INSTALLER_REF:-main}"
 
     if ! command -v git >/dev/null 2>&1; then

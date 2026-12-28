@@ -1,4 +1,5 @@
 *.log
 .build/
-*.zip.sass-cache/
+*.zip
+.sass-cache/
 _site/
