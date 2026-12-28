@@ -86,14 +86,6 @@ run_sudo() {
     fi
 }
 
-version_ge() {
-    local a="${1#v}" b="${2#v}"
-    [[ "$a" == "$b" ]] && return 0
-    local highest
-    highest=$(printf '%s\n%s\n' "$a" "$b" | sort -V | tail -n1)
-    [[  "$highest" == "$a" ]]
-}
-
 free_space_gb() {
     local path="$1"
     df -Pk "$path" 2>/dev/null | awk 'NR==2 {printf "%d", $4/1024/1024 }'

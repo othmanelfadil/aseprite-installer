@@ -62,8 +62,6 @@ while [[ $# -gt 0 ]]; do
         *) die "unknown option: $1 (see --help)" ;;
     esac
 done
-export ASSUME_YES VERBOSE
-
 PREFIX="$(abs_path "$PREFIX")"
 BIN_DIR="$(abs_path "$BIN_DIR")"
 

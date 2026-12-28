@@ -21,8 +21,6 @@ while [[ $# -gt 0 ]]; do
         *) die "unknown option: $1" ;;
     esac
 done
-export ASSUME_YES
-
 PREFIX="$(abs_path "$PREFIX")"
 BIN_DIR="$(abs_path "$BIN_DIR")"
 
