@@ -12,8 +12,8 @@ source "$SCRIPT_DIR/lib/desktop.sh"
 
 install_error_trap
 
-PREFIX="${PREFIX:-$HOME/.local/share/aseprite-installer}"
-BIN_DIR="${BIN_DIR:-$HOME/.local/bin}"
+PREFIX="${ASEPRITE_PREFIX:-$HOME/.local/share/aseprite-installer}"
+BIN_DIR="${ASEPRITE_BIN_DIR:-$HOME/.local/bin}"
 REF=""
 JOBS=""
 BUILD_TYPE="RelWithDebInfo"
@@ -29,22 +29,27 @@ usage() {
 Usage: ./install.sh [options]
 
   -y, --yes            Don't prompt for confirmation
-  -v, --ref <tag>       Git tag/branch to build
-  -j, --jobs <N>         Parallel build jobs
-      --prefix <dir>       Install location
-      --skip-deps            Skip OS package dependency installation
-      --reinstall              Force rebuild
-      --debug                    Debug build
-      --uninstall                    Remove the install and exit
-      --purge                          With --uninstall, also remove the source and skia cache
-  -h, --help                          Show this help
+  -r, --ref <ref>      Git tag or branch to build (default: latest release)
+  -j, --jobs <N>       Parallel build jobs
+      --prefix <dir>   Install location
+      --skip-deps      Skip OS package installation
+      --reinstall      Rebuild even if this version is installed
+      --debug          Debug build
+      --uninstall      Remove the install and exit
+      --purge          With --uninstall, also remove the source and skia cache
+  -v, --verbose        Show build output live
+  -h, --help           Show this help
+
+Environment:
+  ASEPRITE_PREFIX      Same as --prefix
+  ASEPRITE_BIN_DIR     Where the aseprite command goes (default: ~/.local/bin)
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -y|--yes) ASSUME_YES=1; shift ;;
-        -v|--ref) REF="${2:?--ref requires a value}"; shift 2 ;;
+        -r|--ref) REF="${2:?--ref requires a value}"; shift 2 ;;
         -j|--jobs) JOBS="${2:?--jobs requires a value}"; shift 2 ;;
         --prefix) PREFIX="${2:?--prefix requires a value}"; shift 2 ;;
         --skip-deps) SKIP_DEPS=1; shift ;;
