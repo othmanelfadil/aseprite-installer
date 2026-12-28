@@ -170,6 +170,7 @@ ensure_skia "$SOURCE_DIR"
 build_id="$RESOLVED_REF $RESOLVED_COMMIT $BUILD_TYPE"
 prepare_build_dir "$SOURCE_DIR/build" "$build_id"
 build_aseprite "$SOURCE_DIR" "$SKIA_DIR" "$BUILD_TYPE" "$JOBS"
+smoke_test_build "$SOURCE_DIR/build/bin/aseprite"
 
 log_step "installing"
 version_dir="$VERSIONS_DIR/$RESOLVED_REF"

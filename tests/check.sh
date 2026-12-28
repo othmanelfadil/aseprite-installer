@@ -35,17 +35,23 @@ make_stub() {
 }
 
 mkdir -p "$STUBS"
+
+# the stand-in for the built binary: runs, prints a version, and can be told to fail
+printf '#!/bin/sh\n[ -z "$FAKE_BAD_BIN" ] || exit 127\necho "Aseprite 1.3.0-test"\n' >"$STUBS/fake-aseprite"
+chmod +x "$STUBS/fake-aseprite"
 make_stub clang
 make_stub xcrun 'echo /fake/sdk'
 make_stub uname 'case "$1" in -s) echo "${FAKE_UNAME_S:-Linux}" ;; -m) echo "${FAKE_UNAME_M:-x86_64}" ;; esac'
 make_stub cmake
+make_stub ccache
+make_stub ldd '[[ -z "${FAKE_LDD_MISSING:-}" ]] || echo "libfake.so.1 => not found"'
 make_stub curl '[[ -z "${FAKE_CURL_FAIL:-}" ]] || exit 22
 while [[ $# -gt 0 ]]; do [[ "$1" == -o ]] && : >"$2"; shift; done'
 make_stub unzip 'mkdir -p "${@: -1}/out/Release-x64"'
 make_stub ninja '[[ -z "${FAKE_NINJA_FAIL:-}" ]] || { echo "FAILED: foo.o"; exit 1; }
 while [[ $# -gt 0 ]]; do [[ "$1" == -C ]] && dir="$2"; shift; done
 mkdir -p "$dir/bin/data"
-echo built >"$dir/bin/aseprite"'
+cp "$FAKE_BIN" "$dir/bin/aseprite"'
 
 git_origin() { git -C "$ORIGIN" -c user.name=fake -c user.email=fake@example.invalid "$@"; }
 
@@ -69,7 +75,7 @@ cat >"$ORIGIN/build.sh" <<'EOS'
 # stands in for upstream's build.sh, which exits 0 even when the build fails
 [ -n "$FAKE_NINJA_FAIL" ] && exit 0
 mkdir -p build/bin/data
-echo built >build/bin/aseprite
+cp "$FAKE_BIN" build/bin/aseprite
 EOS
 chmod +x "$ORIGIN/build.sh"
 git_origin add -A
@@ -87,6 +93,7 @@ run_install() {
     env -i HOME="$TEST_HOME" PATH="$STUBS:$PATH" ASEPRITE_REPO_URL="$ORIGIN" \
         "FAKE_NINJA_FAIL=${FAKE_NINJA_FAIL:-}" "FAKE_CURL_FAIL=${FAKE_CURL_FAIL:-}" \
         "FAKE_UNAME_S=${FAKE_UNAME_S:-}" "FAKE_UNAME_M=${FAKE_UNAME_M:-}" \
+        "FAKE_BIN=$STUBS/fake-aseprite" "FAKE_BAD_BIN=${FAKE_BAD_BIN:-}" "FAKE_LDD_MISSING=${FAKE_LDD_MISSING:-}" \
         "$ROOT/install.sh" -y --skip-deps "$@" >"$TEST_HOME/out.log" 2>&1
 }
 
@@ -123,6 +130,23 @@ new_home
 FAKE_CURL_FAIL=1 run_install
 check "failed skia download exits non-zero" failed is_eq "$?" 0
 check "failed skia download never reaches cmake" is_eq "$(cmake_runs)" 0
+
+new_home
+run_install
+check "ccache is passed to cmake" grep -q 'CMAKE_CXX_COMPILER_LAUNCHER=ccache' "$TEST_HOME/calls.log"
+
+new_home
+run_install --ref v1.0.0
+FAKE_BAD_BIN=1 run_install --ref v2.0.0
+check "a build that won't start exits non-zero" failed is_eq "$?" 0
+check "a build that won't start keeps the old version" is_eq "$(installed_ref)" v1.0.0
+check "a build that won't start says why" grep -q "doesn't run" "$TEST_HOME/out.log"
+
+new_home
+run_install --ref v1.0.0
+FAKE_LDD_MISSING=1 run_install --ref v2.0.0
+check "a build with missing libraries exits non-zero" failed is_eq "$?" 0
+check "a build with missing libraries keeps the old version" is_eq "$(installed_ref)" v1.0.0
 
 new_home
 run_install

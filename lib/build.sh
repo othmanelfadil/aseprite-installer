@@ -79,12 +79,16 @@ build_aseprite() {
     log_step "building (${build_type})"
     # without this a failed build leaves the previous binary here and passes the check below
     rm -f "$build_dir/bin/aseprite"
-    has_cmd ccache && log_info "ccache found, rebuilds after this one will be faster"
+    local use_ccache=0
+    if has_cmd ccache; then
+        use_ccache=1
+        log_info "ccache found, rebuilds after this one will be faster"
+    fi
 
     # build.sh --auto always builds release, so debug builds go through cmake directly
     if [[ "$OS_KIND" == "macos" && "$build_type" != "Debug" ]]; then
         # build.sh exits 0 even when the build fails, so check for the binary as well
-        if [[ -x "$source_dir/build.sh" ]] && try_upstream_auto_build "$source_dir" "$skia_dir" "$jobs" && [[ -f "$build_dir/bin/aseprite" ]]; then
+        if [[ -x "$source_dir/build.sh" ]] && try_upstream_auto_build "$source_dir" "$skia_dir" "$jobs" "$use_ccache" && [[ -f "$build_dir/bin/aseprite" ]]; then
             return 0
         fi
         log_warn "build.sh --auto didn't finish, falling back to cmake and ninja"
@@ -98,6 +102,10 @@ build_aseprite() {
         "-DSKIA_LIBRARY_DIR=${skia_lib_dir}"
         "-DSKIA_LIBRARY=${skia_lib_dir}/libskia.a"
     )
+
+    if [[ "$use_ccache" == 1 ]]; then
+        cmake_args+=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+    fi
 
     case "$OS_KIND" in
         linux)
@@ -132,7 +140,7 @@ build_aseprite() {
 }
 
 try_upstream_auto_build() {
-    local source_dir="$1" skia_dir="$2" jobs="$3"
+    local source_dir="$1" skia_dir="$2" jobs="$3" use_ccache="${4:-0}"
     local deps_dir="$HOME/deps"
     local tag link
     tag=$(skia_read_tag "$source_dir")
@@ -146,6 +154,49 @@ try_upstream_auto_build() {
         cd "$source_dir" || exit 1
         [[ -n "$jobs" ]] && export CMAKE_BUILD_PARALLEL_LEVEL="$jobs"
         export NINJA_STATUS="[%p %f/%t] "
+        # cmake reads these on first configure, which is how build.sh's cmake call picks them up
+        if [[ "$use_ccache" == 1 ]]; then
+            export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
+        fi
         run_logged ./build.sh --auto --norun
     )
+}
+
+# runs the fresh binary with a throwaway HOME and config folder, so it can't touch the user's real settings.
+# called before install_version, so a build that doesn't start never replaces a working one
+smoke_test_build() {
+    local bin="$1"
+    local tmp out rc=0 missing
+    local -a limit=()
+
+    log_step "smoke-testing the new build"
+    [[ -x "$bin" ]] || die "$bin is not executable"
+
+    if has_cmd timeout; then
+        limit=(timeout 60)
+    elif has_cmd gtimeout; then
+        limit=(gtimeout 60)
+    fi
+
+    tmp="$(mktemp -d)"
+    out=$(env HOME="$tmp" ASEPRITE_USER_FOLDER="$tmp/config" \
+        ${limit[@]+"${limit[@]}"} "$bin" --version 2>&1) || rc=$?
+    rm -rf "$tmp"
+
+    if [[ "$rc" -ne 0 ]]; then
+        [[ -n "$LOG_FILE" ]] && printf '%s\n' "$out" >>"$LOG_FILE"
+        log_error "the new build failed to start (exit $rc): ${out:-no output}"
+        die "the new build doesn't run, your existing install was left untouched"
+    fi
+
+    if [[ "$OS_KIND" == "linux" ]] && has_cmd ldd; then
+        missing=$(ldd "$bin" 2>&1 | grep 'not found' || true)
+        if [[ -n "$missing" ]]; then
+            log_error "the new build is missing shared libraries:"
+            printf '%s\n' "$missing" >&2
+            die "the new build can't load its libraries, your existing install was left untouched"
+        fi
+    fi
+
+    log_ok "${out%%$'\n'*}"
 }
