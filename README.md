@@ -68,6 +68,16 @@ Flags pass through the curl install too, after `bash -s --`:
 curl -fsSL https://othmanelfadil.github.io/aseprite-installer/get.sh | bash -s -- -y -j 8
 ```
 
+### Pin a version
+
+The short URL above always serves the latest `main`. To install a tagged release of this installer, use the tag's raw URL and set `ASEPRITE_INSTALLER_REF` to the same tag (the variable goes on `bash`, after the pipe):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/othmanelfadil/aseprite-installer/v1.0.0/get.sh | ASEPRITE_INSTALLER_REF=v1.0.0 bash
+```
+
+This pins the installer, not Aseprite. To pick the Aseprite version, use `--ref`.
+
 ## How it builds
 
 1. Installs missing packages for your distro.
