@@ -7,8 +7,8 @@ source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/skia.sh"
 source "$SCRIPT_DIR/lib/desktop.sh"
 
-PREFIX="${PREFIX:-$HOME/.local/share/aseprite-installer}"
-BIN_DIR="${BIN_DIR:-$HOME/.local/bin}"
+PREFIX="${ASEPRITE_PREFIX:-$HOME/.local/share/aseprite-installer}"
+BIN_DIR="${ASEPRITE_BIN_DIR:-$HOME/.local/bin}"
 ASSUME_YES=0
 PURGE=0
 

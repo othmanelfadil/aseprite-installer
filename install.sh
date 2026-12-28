@@ -55,7 +55,7 @@ while [[ $# -gt 0 ]]; do
         --skip-deps) SKIP_DEPS=1; shift ;;
         --reinstall) REINSTALL=1; shift ;;
         --debug) BUILD_TYPE="Debug"; shift ;;
-        --verbose) VERBOSE=1; shift ;;
+        -v|--verbose) VERBOSE=1; shift ;;
         --uninstall) DO_UNINSTALL=1; shift ;;
         --purge) PURGE=1; shift ;;
         -h|--help) usage; exit 0 ;;
