@@ -155,6 +155,7 @@ fi
 
 if [[ -n "$wanted_id" && "$wanted_id" == "$(cat "$MARKER_FILE")" && -x "$VERSIONS_DIR/${wanted_id%% *}/aseprite" ]]; then
     log_ok "aseprite ${wanted_id%% *} already installed (${BIN_DIR}/aseprite), use --reinstall to force a rebuild"
+    rm -f "$LOG_FILE"
     exit 0
 fi
 
@@ -192,6 +193,7 @@ fi
 
 log_step "removing build files"
 clean_up "$version_dir"
+rm -f "$LOG_FILE"
 
 log_ok "aseprite ${RESOLVED_REF} installed -> ${BIN_DIR}/aseprite"
 
