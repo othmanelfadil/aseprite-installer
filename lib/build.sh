@@ -12,6 +12,26 @@ resolve_latest_tag() {
     git -C "$source_dir" tag -l 'v*' | { grep -vE '(-beta|-rc|-alpha)' || true; } | sort -V | tail -n1
 }
 
+resolve_remote_tag() {
+    git ls-remote --tags --refs "$ASEPRITE_REPO_URL" 'v*' | sed 's|.*refs/tags/||' \
+        | { grep -vE '(-beta|-rc|-alpha)' || true; } | sort -V | tail -n1
+}
+
+resolve_remote_commit() {
+    local ref="$1" commit
+    # an annotated tag lists the commit on the ^{} line
+    commit=$(git ls-remote "$ASEPRITE_REPO_URL" "refs/heads/$ref" "refs/tags/$ref" "refs/tags/$ref^{}" | awk '
+        $2 ~ /^refs\/heads\// { branch = $1; next }
+        $2 ~ /\^\{\}$/ { peeled = $1; next }
+        { tag = $1 }
+        END { print (branch ? branch : (peeled ? peeled : tag)) }
+    ') || return 1
+    if [[ -z "$commit" && "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+        commit="$ref"
+    fi
+    echo "$commit"
+}
+
 RESOLVED_REF=""
 RESOLVED_COMMIT=""
 

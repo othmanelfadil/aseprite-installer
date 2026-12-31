@@ -123,19 +123,19 @@ log_info "full build output goes to $PREFIX/install.log (use --verbose to see it
 # "<ref> <commit> <build type>", fails if the ref can't be resolved yet
 wanted_build_id() {
     local ref commit
-    ref="${REF:-$(resolve_latest_tag "$SOURCE_DIR")}"
+    ref="${REF:-$(resolve_remote_tag)}"
     [[ -n "$ref" ]] || return 1
-    commit=$(git -C "$SOURCE_DIR" rev-parse --verify --quiet "$(checkout_target "$SOURCE_DIR" "$ref")^{commit}") || return 1
+    commit=$(resolve_remote_commit "$ref") || return 1
+    [[ -n "$commit" ]] || return 1
     echo "$ref $commit $BUILD_TYPE"
 }
 
 wanted_id=""
-if [[ "$REINSTALL" != "1" && -d "$SOURCE_DIR/.git" ]] && has_cmd git; then
-    git -C "$SOURCE_DIR" fetch --tags --prune --quiet origin || log_warn "couldn't reach origin, comparing against the last fetch"
+if [[ "$REINSTALL" != "1" && -f "$MARKER_FILE" ]] && has_cmd git; then
     wanted_id="$(wanted_build_id)" || wanted_id=""
 fi
 
-if [[ -n "$wanted_id" && -f "$MARKER_FILE" && "$wanted_id" == "$(cat "$MARKER_FILE")" ]]; then
+if [[ -n "$wanted_id" && "$wanted_id" == "$(cat "$MARKER_FILE")" && -x "$VERSIONS_DIR/${wanted_id%% *}/aseprite" ]]; then
     log_ok "aseprite ${wanted_id%% *} already installed (${BIN_DIR}/aseprite), use --reinstall to force a rebuild"
     exit 0
 fi
