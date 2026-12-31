@@ -47,13 +47,7 @@ rm -f "$PREFIX/installed-ref" "$PREFIX/install.log"
 
 if [[ "$PURGE" == "1" ]]; then
     rm -rf "$PREFIX/src"
-    for link in "$HOME"/deps/skia-*; do
-        if [[ -L "$link" && "$(readlink "$link")" == "$SKIA_CACHE_DIR"/* ]]; then
-            rm -f "$link"
-        fi
-    done
-    rm -rf "$SKIA_CACHE_DIR"
-    rmdir "$(dirname "$SKIA_CACHE_DIR")" 2>/dev/null || true
+    remove_skia_cache
 fi
 
 rmdir "$PREFIX" 2>/dev/null || true

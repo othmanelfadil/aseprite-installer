@@ -45,6 +45,18 @@ skia_dir_for_tag() {
     echo "${SKIA_CACHE_DIR}/${tag}-${OS_KIND}-${ARCH}"
 }
 
+remove_skia_cache() {
+    local link
+    for link in "$HOME"/deps/skia-*; do
+        if [[ -L "$link" && "$(readlink "$link")" == "$SKIA_CACHE_DIR"/* ]]; then
+            rm -f "$link"
+        fi
+    done
+    rmdir "$HOME/deps" 2>/dev/null || true
+    rm -rf "$SKIA_CACHE_DIR"
+    rmdir "$(dirname "$SKIA_CACHE_DIR")" 2>/dev/null || true
+}
+
 # sets SKIA_DIR instead of echoing it, same reason as fetch_source
 ensure_skia() {
     local source_dir="$1"

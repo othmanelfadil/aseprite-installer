@@ -89,6 +89,7 @@ cat >"$ORIGIN/build.sh" <<'EOS'
 #!/bin/sh
 # stands in for upstream's build.sh, which exits 0 even when the build fails
 [ -n "$FAKE_NINJA_FAIL" ] && exit 0
+[ -L "$HOME/deps/skia-m000" ] || exit 0
 "$FAKE_LAYOUT" build/bin
 EOS
 chmod +x "$ORIGIN/build.sh"
@@ -125,6 +126,7 @@ check "fresh install picks the latest tag" is_eq "$(installed_ref)" v2.0.0
 check "fresh install leaves a working binary" bin_works
 prefix="$TEST_HOME/.local/share/aseprite-installer"
 check "fresh install removes the source and build" failed test -e "$prefix/src"
+check "fresh install removes the skia download" failed test -e "$TEST_HOME/.cache/aseprite-installer"
 check "the build's code generator isn't installed" failed test -e "$prefix/versions/v2.0.0/gen"
 
 run_install
@@ -226,11 +228,10 @@ check "macos uninstall removes the wrapper" failed bin_works
 new_home
 FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install --ref fake-auto
 check "macos uses build.sh --auto" is_eq "$(ninja_runs)" 0
-check "macos links skia under the name upstream expects" test -L "$TEST_HOME/deps/skia-m000"
+check "macos removes the ~/deps link after installing" failed test -L "$TEST_HOME/deps/skia-m000"
 FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 FAKE_NINJA_FAIL=1 run_install --reinstall --ref fake-auto
 check "macos catches build.sh failing silently" failed is_eq "$?" 0
 FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install --uninstall --purge
-check "--purge removes the ~/deps link" failed test -L "$TEST_HOME/deps/skia-m000"
 check "--purge removes the prefix" failed test -e "$TEST_HOME/.local/share/aseprite-installer"
 
 new_home
