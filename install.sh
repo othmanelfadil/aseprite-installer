@@ -122,6 +122,7 @@ EOF
 
 clean_up() {
     rm -rf "$SOURCE_DIR"
+    remove_skia_cache
 }
 
 detect_os
