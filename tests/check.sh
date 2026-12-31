@@ -128,6 +128,7 @@ check "fresh install leaves a working binary" bin_works
 prefix="$TEST_HOME/.local/share/aseprite-installer"
 check "fresh install removes the source and build" failed test -e "$prefix/src"
 check "fresh install removes the skia download" failed test -e "$TEST_HOME/.cache/aseprite-installer"
+check "a successful install leaves no log" failed test -e "$prefix/install.log"
 check "the build's code generator isn't installed" failed test -e "$prefix/versions/v2.0.0/gen"
 
 run_install
@@ -142,6 +143,7 @@ run_install --ref v1.0.0
 FAKE_NINJA_FAIL=1 run_install --ref v2.0.0
 check "failed build exits non-zero" failed is_eq "$?" 0
 check "failed build keeps the old version" is_eq "$(installed_ref)" v1.0.0
+check "failed build keeps the log" test -f "$TEST_HOME/.local/share/aseprite-installer/install.log"
 
 new_home
 run_install --ref v1.0.0
