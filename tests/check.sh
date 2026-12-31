@@ -83,6 +83,7 @@ git_origin tag v1.0.0
 git_origin commit -q --allow-empty -m two
 git_origin tag -a -m v2 v2.0.0
 git_origin branch dev
+git_origin branch feature/x
 
 git_origin checkout -q -b fake-auto
 cat >"$ORIGIN/build.sh" <<'EOS'
@@ -194,8 +195,14 @@ new_home
 run_install --ref v1.0.0
 run_install --ref v2.0.0
 run_install --ref v1.0.0
-check "going back to a built version relinks it" is_eq "$(installed_ref)" v1.0.0
-check "going back to a built version doesn't rebuild" is_eq "$(ninja_runs)" 2
+versions="$TEST_HOME/.local/share/aseprite-installer/versions"
+check "going back to an older version installs it" is_eq "$(installed_ref)" v1.0.0
+check "going back to an older version rebuilds it" is_eq "$(ninja_runs)" 3
+check "only the current version is kept" is_eq "$(ls "$versions")" v1.0.0
+
+run_install --ref feature/x
+check "a ref with a slash survives the cleanup" test -x "$versions/feature/x/aseprite"
+check "a ref with a slash replaces the old version" failed test -e "$versions/v1.0.0"
 
 new_home
 mkdir -p "$TEST_HOME/.local/bin"
