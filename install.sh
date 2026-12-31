@@ -121,6 +121,13 @@ EOF
 }
 
 clean_up() {
+    local keep="$1" dir
+
+    for dir in "$VERSIONS_DIR"/*; do
+        # a ref like feature/x is nested, so its parent has to stay too
+        [[ "$keep" == "$dir" || "$keep" == "$dir"/* ]] && continue
+        rm -rf "$dir"
+    done
     rm -rf "$SOURCE_DIR"
     remove_skia_cache
 }
@@ -149,16 +156,6 @@ fi
 if [[ -n "$wanted_id" && "$wanted_id" == "$(cat "$MARKER_FILE")" && -x "$VERSIONS_DIR/${wanted_id%% *}/aseprite" ]]; then
     log_ok "aseprite ${wanted_id%% *} already installed (${BIN_DIR}/aseprite), use --reinstall to force a rebuild"
     exit 0
-fi
-
-if [[ -n "$wanted_id" ]]; then
-    wanted_dir="$VERSIONS_DIR/${wanted_id%% *}"
-    if [[ -f "$wanted_dir/.build-id" && "$wanted_id" == "$(cat "$wanted_dir/.build-id")" ]]; then
-        link_version "$wanted_dir"
-        echo "$wanted_id" > "$MARKER_FILE"
-        log_ok "aseprite ${wanted_id%% *} was already built, switched to it -> ${BIN_DIR}/aseprite"
-        exit 0
-    fi
 fi
 
 avail_gb=$(free_space_gb "$PREFIX")
@@ -194,7 +191,7 @@ if [[ "$OS_KIND" == "linux" ]]; then
 fi
 
 log_step "removing build files"
-clean_up
+clean_up "$version_dir"
 
 log_ok "aseprite ${RESOLVED_REF} installed -> ${BIN_DIR}/aseprite"
 
