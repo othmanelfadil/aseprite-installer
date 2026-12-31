@@ -39,6 +39,22 @@ mkdir -p "$STUBS"
 # the stand-in for the built binary: runs, prints a version, and can be told to fail
 printf '#!/bin/sh\n[ -z "$FAKE_BAD_BIN" ] || exit 127\necho "Aseprite 1.3.0-test"\n' >"$STUBS/fake-aseprite"
 chmod +x "$STUBS/fake-aseprite"
+cat >"$STUBS/fake-layout" <<'EOS'
+#!/bin/sh
+mkdir -p "$1"
+: >"$1/gen"
+if [ "$FAKE_UNAME_S" = Darwin ]; then
+    app="$(cd "$1" && pwd)/Aseprite.app/Contents"
+    mkdir -p "$app/MacOS" "$app/Resources/data"
+    cp "$FAKE_BIN" "$app/MacOS/aseprite"
+    ln -sfn "$app/MacOS/aseprite" "$1/aseprite"
+    ln -sfn "$app/Resources/data" "$1/data"
+else
+    mkdir -p "$1/data"
+    cp "$FAKE_BIN" "$1/aseprite"
+fi
+EOS
+chmod +x "$STUBS/fake-layout"
 make_stub clang
 make_stub xcrun 'echo /fake/sdk'
 make_stub uname 'case "$1" in -s) echo "${FAKE_UNAME_S:-Linux}" ;; -m) echo "${FAKE_UNAME_M:-x86_64}" ;; esac'
@@ -50,8 +66,7 @@ while [[ $# -gt 0 ]]; do [[ "$1" == -o ]] && : >"$2"; shift; done'
 make_stub unzip 'mkdir -p "${@: -1}/out/Release-x64"'
 make_stub ninja '[[ -z "${FAKE_NINJA_FAIL:-}" ]] || { echo "FAILED: foo.o"; exit 1; }
 while [[ $# -gt 0 ]]; do [[ "$1" == -C ]] && dir="$2"; shift; done
-mkdir -p "$dir/bin/data"
-cp "$FAKE_BIN" "$dir/bin/aseprite"'
+"$FAKE_LAYOUT" "$dir/bin"'
 
 git_origin() { git -C "$ORIGIN" -c user.name=fake -c user.email=fake@example.invalid "$@"; }
 
@@ -74,8 +89,7 @@ cat >"$ORIGIN/build.sh" <<'EOS'
 #!/bin/sh
 # stands in for upstream's build.sh, which exits 0 even when the build fails
 [ -n "$FAKE_NINJA_FAIL" ] && exit 0
-mkdir -p build/bin/data
-cp "$FAKE_BIN" build/bin/aseprite
+"$FAKE_LAYOUT" build/bin
 EOS
 chmod +x "$ORIGIN/build.sh"
 git_origin add -A
@@ -93,7 +107,7 @@ run_install() {
     env -i HOME="$TEST_HOME" PATH="$STUBS:$PATH" ASEPRITE_REPO_URL="$ORIGIN" \
         "FAKE_NINJA_FAIL=${FAKE_NINJA_FAIL:-}" "FAKE_CURL_FAIL=${FAKE_CURL_FAIL:-}" \
         "FAKE_UNAME_S=${FAKE_UNAME_S:-}" "FAKE_UNAME_M=${FAKE_UNAME_M:-}" \
-        "FAKE_BIN=$STUBS/fake-aseprite" "FAKE_BAD_BIN=${FAKE_BAD_BIN:-}" "FAKE_LDD_MISSING=${FAKE_LDD_MISSING:-}" \
+        "FAKE_BIN=$STUBS/fake-aseprite" "FAKE_LAYOUT=$STUBS/fake-layout" "FAKE_BAD_BIN=${FAKE_BAD_BIN:-}" "FAKE_LDD_MISSING=${FAKE_LDD_MISSING:-}" \
         "$ROOT/install.sh" -y --skip-deps "$@" >"$TEST_HOME/out.log" 2>&1
 }
 
@@ -109,12 +123,14 @@ run_install
 check "fresh install exits 0" is_eq "$?" 0
 check "fresh install picks the latest tag" is_eq "$(installed_ref)" v2.0.0
 check "fresh install leaves a working binary" bin_works
+prefix="$TEST_HOME/.local/share/aseprite-installer"
+check "fresh install removes the source and build" failed test -e "$prefix/src"
+check "the build's code generator isn't installed" failed test -e "$prefix/versions/v2.0.0/gen"
 
 run_install
 check "second run exits 0" is_eq "$?" 0
 check "second run doesn't rebuild" is_eq "$(ninja_runs)" 1
 
-rm -rf "$TEST_HOME/.local/share/aseprite-installer/src"
 run_install
 check "the update check works without the source" is_eq "$(ninja_runs)" 1
 
@@ -202,6 +218,8 @@ check "macos asks for the right skia" grep -q 'Skia-macOS-Release-arm64.zip' "$T
 check "macos passes the sysroot to cmake" grep -q 'CMAKE_OSX_SYSROOT=/fake/sdk' "$TEST_HOME/calls.log"
 check "macos installs a wrapper, not a symlink" failed test -L "$TEST_HOME/.local/bin/aseprite"
 check "macos wrapper points at the real binary" grep -q 'versions/v2.0.0/aseprite' "$TEST_HOME/.local/bin/aseprite"
+version="$TEST_HOME/.local/share/aseprite-installer/versions/v2.0.0"
+check "macos install doesn't need the build dir" test -x "$version/aseprite" -a -d "$version/data"
 FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install --uninstall
 check "macos uninstall removes the wrapper" failed bin_works
 

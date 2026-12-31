@@ -86,6 +86,12 @@ install_version() {
     rm -rf "$tmp_dir"
     mkdir -p "$tmp_dir"
     cp -a "$build_bin_dir/." "$tmp_dir/"
+    rm -f "$tmp_dir/gen"
+    # macos links these into the build dir, which gets removed
+    if [[ -d "$tmp_dir/Aseprite.app" ]]; then
+        ln -sfn Aseprite.app/Contents/MacOS/aseprite "$tmp_dir/aseprite"
+        ln -sfn Aseprite.app/Contents/Resources/data "$tmp_dir/data"
+    fi
     echo "$build_id" > "$tmp_dir/.build-id"
     rm -rf "$version_dir"
     mv "$tmp_dir" "$version_dir"
@@ -112,6 +118,10 @@ EOF
     else
         ln -sf "$version_dir/aseprite" "$bin"
     fi
+}
+
+clean_up() {
+    rm -rf "$SOURCE_DIR"
 }
 
 detect_os
@@ -181,6 +191,9 @@ echo "$build_id" > "$MARKER_FILE"
 if [[ "$OS_KIND" == "linux" ]]; then
     install_desktop_entry "$SOURCE_DIR" "$BIN_DIR/aseprite"
 fi
+
+log_step "removing build files"
+clean_up
 
 log_ok "aseprite ${RESOLVED_REF} installed -> ${BIN_DIR}/aseprite"
 
