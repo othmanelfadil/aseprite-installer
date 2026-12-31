@@ -13,7 +13,7 @@ cd aseprite-installer
 ./install.sh
 ```
 
-This Clones the Aseprite repo, then installs whatever build packages are missing and grabs the matching prebuilt Skia Library, after that it compiles with CMake and Ninja , drops the binary , finally it makes a desktop launcher on linux (only for now). Running it again would update Aseprite.
+This clones the Aseprite repo, then installs whatever build packages are missing and grabs the matching prebuilt Skia Library, after that it compiles with CMake and Ninja , drops the binary , finally it makes a desktop launcher on linux (only for now). Running it again would update Aseprite. Once it's installed, everything that was only needed for building is removed.
 
 ## Is this actually allowed?
 
@@ -81,8 +81,8 @@ This pins the installer, not Aseprite. To pick the Aseprite version, use `--ref`
 ## How it builds
 
 1. Installs missing packages for your distro.
-2. Clones (or updates) `aseprite/aseprite` and checks out the resolved ref.
-3. Reads the required Skia version from `laf/misc/skia-tag.txt`, then builds the download URL the same way Aseprite's own `skia-url.sh` does, and caches the extracted library.
+2. Clones `aseprite/aseprite` and checks out the resolved ref.
+3. Reads the required Skia version from `laf/misc/skia-tag.txt`, then builds the download URL the same way Aseprite's own `skia-url.sh` does, and downloads it.
 4. Compiles. On Linux this is a direct `cmake` + `ninja` call using the flags INSTALL.md documents for Linux, notably `-stdlib=libstdc++`, which the prebuilt Skia needs to link correctly. On macOS it uses Aseprite's own `build.sh --auto`, since that platform doesn't have the stdlib mismatch problem, and upstream's script tracks Xcode/SDK changes better than a hardcoded flag list would. `--debug` builds use `cmake` and `ninja` directly there, because `--auto` only does release builds.
 5. Copies the binary into a versioned directory and links it in. On macOS that link is a small wrapper script, so Aseprite can find its `data` folder.
 
@@ -90,20 +90,19 @@ This pins the installer, not Aseprite. To pick the Aseprite version, use `--ref`
 
 ```
 ~/.local/share/aseprite-installer/
-├── src/            cloned source, reused on later runs
-├── versions/<ref>/  built binary + data for each version you've built
-├── installed-ref     which one is currently linked
-└── install.log       full output of the last run
+├── versions/<ref>/  built binary + data of the current version
+└── installed-ref     which one is currently linked
 ~/.local/bin/aseprite  link to the current version
-~/.cache/aseprite-installer/skia/  cached Skia downloads
 ~/.local/share/applications/aseprite.desktop  Linux launcher
 ```
+
+After a successful install the source, build files, Skia download, older versions and log are removed, so every update downloads and builds from the start. If a build fails, those files are left for the next try and your installed version isn't touched.
 
 ## Uninstalling
 
 ```sh
 ./uninstall.sh            # remove the binary, symlink, desktop file
-./uninstall.sh --purge    # also wipe the cloned source and cached Skia
+./uninstall.sh --purge    # also wipe what a failed build left behind
 ```
 
 If you installed with curl you won't have `uninstall.sh`, so use the same one-liner with `--uninstall`:
@@ -116,7 +115,7 @@ curl -fsSL https://othmanelfadil.github.io/aseprite-installer/get.sh | bash -s -
 
 - **The build failed:** the last lines of the log are printed when a build fails. The full output is in `~/.local/share/aseprite-installer/install.log`, and `--verbose` shows it live.
 - **`aseprite: command not found`:** the installer warns if `~/.local/bin` isn't on your `PATH`, and prints the line to add.
-- **Something still looks broken after switching versions:** run with `--reinstall`.
+- **Something looks broken after an update:** run with `--reinstall`.
 
 ## License
 
