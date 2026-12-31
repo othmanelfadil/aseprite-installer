@@ -1,0 +1,49 @@
+name: macos build
+
+# compiles aseprite for real, the tests in ci.yml only use fake build tools
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [install.sh, uninstall.sh, 'lib/**', .github/workflows/macos-build.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: /bin/bash ./install.sh -y
+      - name: Check the app
+        run: |
+          app="$HOME/Applications/Aseprite.app"
+          test -x "$app/Contents/MacOS/aseprite"
+          for name in Aseprite Document Extension; do
+            test -s "$app/Contents/Resources/$name.icns"
+          done
+          "$HOME/.local/bin/aseprite" --version
+      - name: Run again, nothing should rebuild
+        run: /bin/bash ./install.sh -y 2>&1 | grep 'already installed'
+      - name: Open the app
+        run: |
+          open "$HOME/Applications/Aseprite.app"
+          sleep 30
+          pgrep -x aseprite
+          screencapture -x "$RUNNER_TEMP/app.png" || true
+          open -R "$HOME/Applications/Aseprite.app"
+          sleep 10
+          screencapture -x "$RUNNER_TEMP/finder.png" || true
+      # screenshots only, aseprite's eula doesn't allow handing out the built app
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/*.png
+          if-no-files-found: warn
+      - name: Uninstall
+        run: |
+          /bin/bash ./uninstall.sh -y
+          test ! -e "$HOME/Applications/Aseprite.app"
