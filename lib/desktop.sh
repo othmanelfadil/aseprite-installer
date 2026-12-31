@@ -17,9 +17,35 @@ app_is_ours() {
     [[ -f "$APP_PATH/$APP_MARK" && "$(cat "$APP_PATH/$APP_MARK")" == "$prefix" ]]
 }
 
+# aseprite's Info.plist names these icons, but its build doesn't create them
+_make_icns() {
+    local png="$1" out="$2"
+    local tmp size rc=0
+
+    tmp="$(mktemp -d)"
+    mkdir "$tmp/icon.iconset"
+    for size in 16 32 128 256 512; do
+        sips -z "$size" "$size" "$png" --out "$tmp/icon.iconset/icon_${size}x${size}.png" >/dev/null 2>&1 || rc=1
+        sips -z "$((size * 2))" "$((size * 2))" "$png" --out "$tmp/icon.iconset/icon_${size}x${size}@2x.png" >/dev/null 2>&1 || rc=1
+    done
+    iconutil -c icns "$tmp/icon.iconset" -o "$out" >/dev/null 2>&1 || rc=1
+    rm -rf "$tmp"
+    return "$rc"
+}
+
+_add_app_icons() {
+    local icons="$1" resources="$2"
+    local pair
+
+    for pair in Aseprite:hd/asehd.png Document:doc256.png Extension:ext256.png; do
+        _make_icns "$icons/${pair#*:}" "$resources/${pair%%:*}.icns" \
+            || log_warn "couldn't create ${pair%%:*}.icns, macos will show a generic icon"
+    done
+}
+
 # moves the bundle out of the version dir, so there's only one copy of it
 install_app() {
-    local version_dir="$1" prefix="$2"
+    local version_dir="$1" prefix="$2" source_dir="$3"
     local bundle="$version_dir/Aseprite.app"
 
     [[ -d "$bundle" ]] || return 0
@@ -29,6 +55,7 @@ install_app() {
     fi
 
     echo "$prefix" > "$bundle/$APP_MARK"
+    _add_app_icons "$source_dir/data/icons" "$bundle/Contents/Resources"
     mkdir -p "$(dirname "$APP_PATH")"
     rm -rf "$APP_PATH"
     mv "$bundle" "$APP_PATH"
