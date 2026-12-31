@@ -190,7 +190,7 @@ version_dir="$VERSIONS_DIR/$RESOLVED_REF"
 install_version "$SOURCE_DIR/build/bin" "$version_dir" "$build_id"
 link_version "$version_dir"
 if [[ "$OS_KIND" == "macos" ]]; then
-    install_app "$version_dir" "$PREFIX"
+    install_app "$version_dir" "$PREFIX" "$SOURCE_DIR"
 fi
 echo "$build_id" > "$MARKER_FILE"
 

@@ -55,6 +55,8 @@ else
 fi
 EOS
 chmod +x "$STUBS/fake-layout"
+make_stub sips 'while [[ $# -gt 0 ]]; do [[ "$1" == --out ]] && echo png >"$2"; shift; done'
+make_stub iconutil 'while [[ $# -gt 0 ]]; do [[ "$1" == -o ]] && echo icns >"$2"; shift; done'
 make_stub clang
 make_stub xcrun 'echo /fake/sdk'
 make_stub uname 'case "$1" in -s) echo "${FAKE_UNAME_S:-Linux}" ;; -m) echo "${FAKE_UNAME_M:-x86_64}" ;; esac'
@@ -74,6 +76,8 @@ git init -q -b main "$ORIGIN"
 mkdir -p "$ORIGIN/laf/misc" "$ORIGIN/data/icons"
 echo m000-test >"$ORIGIN/laf/misc/skia-tag.txt"
 : >"$ORIGIN/data/icons/ase256.png"
+mkdir -p "$ORIGIN/data/icons/hd"
+for icon in hd/asehd.png doc256.png ext256.png; do : >"$ORIGIN/data/icons/$icon"; done
 mkdir -p "$ORIGIN/src/desktop/linux/mime"
 printf '[Desktop Entry]\nExec=aseprite %%U\nTryExec=aseprite\n' >"$ORIGIN/src/desktop/linux/aseprite.desktop"
 : >"$ORIGIN/src/desktop/linux/mime/aseprite.xml"
@@ -235,6 +239,7 @@ mac_install() { FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install "$@"; }
 app="$TEST_HOME/Applications/Aseprite.app"
 marker="$TEST_HOME/.local/share/aseprite-installer/installed-ref"
 check "macos installs the app" test -x "$app/Contents/MacOS/aseprite"
+check "macos app gets its icons" test -s "$app/Contents/Resources/Aseprite.icns" -a -s "$app/Contents/Resources/Document.icns"
 check "macos keeps only one copy of the app" failed test -e "$version/Aseprite.app"
 mac_install
 check "macos second run doesn't rebuild" is_eq "$(ninja_runs)" 1
