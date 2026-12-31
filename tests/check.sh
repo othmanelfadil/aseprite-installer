@@ -66,7 +66,7 @@ git_origin add -A
 git_origin commit -qm one
 git_origin tag v1.0.0
 git_origin commit -q --allow-empty -m two
-git_origin tag v2.0.0
+git_origin tag -a -m v2 v2.0.0
 git_origin branch dev
 
 git_origin checkout -q -b fake-auto
@@ -113,6 +113,10 @@ check "fresh install leaves a working binary" bin_works
 run_install
 check "second run exits 0" is_eq "$?" 0
 check "second run doesn't rebuild" is_eq "$(ninja_runs)" 1
+
+rm -rf "$TEST_HOME/.local/share/aseprite-installer/src"
+run_install
+check "the update check works without the source" is_eq "$(ninja_runs)" 1
 
 new_home
 run_install --ref v1.0.0
