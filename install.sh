@@ -135,6 +135,10 @@ clean_up() {
 detect_os
 check_skia_platform
 
+# older macos installs have no app, a different build id makes them rebuild once
+LAYOUT=""
+[[ "$OS_KIND" == "macos" ]] && LAYOUT=" app"
+
 init_log_file "$PREFIX/install.log"
 log_info "full build output goes to $PREFIX/install.log (use --verbose to see it live)"
 
@@ -145,7 +149,7 @@ wanted_build_id() {
     [[ -n "$ref" ]] || return 1
     commit=$(resolve_remote_commit "$ref") || return 1
     [[ -n "$commit" ]] || return 1
-    echo "$ref $commit $BUILD_TYPE"
+    echo "$ref $commit $BUILD_TYPE$LAYOUT"
 }
 
 wanted_id=""
@@ -176,7 +180,7 @@ done
 
 fetch_source "$SOURCE_DIR" "$REF"
 ensure_skia "$SOURCE_DIR"
-build_id="$RESOLVED_REF $RESOLVED_COMMIT $BUILD_TYPE"
+build_id="$RESOLVED_REF $RESOLVED_COMMIT $BUILD_TYPE$LAYOUT"
 prepare_build_dir "$SOURCE_DIR/build" "$build_id"
 build_aseprite "$SOURCE_DIR" "$SKIA_DIR" "$BUILD_TYPE" "$JOBS"
 smoke_test_build "$SOURCE_DIR/build/bin/aseprite"
@@ -185,6 +189,9 @@ log_step "installing"
 version_dir="$VERSIONS_DIR/$RESOLVED_REF"
 install_version "$SOURCE_DIR/build/bin" "$version_dir" "$build_id"
 link_version "$version_dir"
+if [[ "$OS_KIND" == "macos" ]]; then
+    install_app "$version_dir" "$PREFIX"
+fi
 echo "$build_id" > "$MARKER_FILE"
 
 if [[ "$OS_KIND" == "linux" ]]; then

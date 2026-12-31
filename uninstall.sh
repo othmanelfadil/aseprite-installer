@@ -24,7 +24,7 @@ done
 PREFIX="$(abs_path "$PREFIX")"
 BIN_DIR="$(abs_path "$BIN_DIR")"
 
-if [[ ! -d "$PREFIX" && ! -L "$BIN_DIR/aseprite" ]]; then
+if [[ ! -d "$PREFIX" && ! -L "$BIN_DIR/aseprite" ]] && ! app_is_ours "$PREFIX"; then
     log_warn "nothing found to uninstall at $PREFIX or $BIN_DIR/aseprite"
     exit 0
 fi
@@ -39,6 +39,7 @@ elif [[ -e "$bin" || -L "$bin" ]]; then
 fi
 
 remove_desktop_entry "$bin"
+remove_app "$PREFIX"
 
 if [[ -d "$PREFIX/versions" ]]; then
     rm -rf "$PREFIX/versions"

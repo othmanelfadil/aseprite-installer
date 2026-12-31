@@ -9,6 +9,40 @@ DESKTOP_FILE="$HOME/.local/share/applications/aseprite.desktop"
 ICON_ROOT="$HOME/.local/share/icons/hicolor"
 MIME_DIR="$HOME/.local/share/mime"
 ICON_SIZES=(16 24 32 48 64 128 256)
+APP_PATH="$HOME/Applications/Aseprite.app"
+APP_MARK="Contents/Resources/.aseprite-installer"
+
+app_is_ours() {
+    local prefix="$1"
+    [[ -f "$APP_PATH/$APP_MARK" && "$(cat "$APP_PATH/$APP_MARK")" == "$prefix" ]]
+}
+
+# moves the bundle out of the version dir, so there's only one copy of it
+install_app() {
+    local version_dir="$1" prefix="$2"
+    local bundle="$version_dir/Aseprite.app"
+
+    [[ -d "$bundle" ]] || return 0
+    if [[ -e "$APP_PATH" || -L "$APP_PATH" ]] && ! app_is_ours "$prefix"; then
+        log_warn "$APP_PATH wasn't installed by this script, leaving it alone. move it away and use --reinstall to get the app"
+        return 0
+    fi
+
+    echo "$prefix" > "$bundle/$APP_MARK"
+    mkdir -p "$(dirname "$APP_PATH")"
+    rm -rf "$APP_PATH"
+    mv "$bundle" "$APP_PATH"
+    ln -sfn "$APP_PATH/Contents/MacOS/aseprite" "$version_dir/aseprite"
+    ln -sfn "$APP_PATH/Contents/Resources/data" "$version_dir/data"
+    log_ok "app installed -> $APP_PATH"
+}
+
+remove_app() {
+    local prefix="$1"
+    if app_is_ours "$prefix"; then
+        rm -rf "$APP_PATH"
+    fi
+}
 
 _refresh_desktop_caches() {
     if has_cmd update-desktop-database; then

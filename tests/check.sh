@@ -231,8 +231,30 @@ check "macos installs a wrapper, not a symlink" failed test -L "$TEST_HOME/.loca
 check "macos wrapper points at the real binary" grep -q 'versions/v2.0.0/aseprite' "$TEST_HOME/.local/bin/aseprite"
 version="$TEST_HOME/.local/share/aseprite-installer/versions/v2.0.0"
 check "macos install doesn't need the build dir" test -x "$version/aseprite" -a -d "$version/data"
-FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install --uninstall
+mac_install() { FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install "$@"; }
+app="$TEST_HOME/Applications/Aseprite.app"
+marker="$TEST_HOME/.local/share/aseprite-installer/installed-ref"
+check "macos installs the app" test -x "$app/Contents/MacOS/aseprite"
+check "macos keeps only one copy of the app" failed test -e "$version/Aseprite.app"
+mac_install
+check "macos second run doesn't rebuild" is_eq "$(ninja_runs)" 1
+sed 's/ app$//' "$marker" >"$marker.old" && mv "$marker.old" "$marker"
+mac_install
+check "macos rebuilds an install that has no app" is_eq "$(ninja_runs)" 2
+rm -rf "$app"
+mac_install
+check "macos brings back a deleted app" test -x "$app/Contents/MacOS/aseprite"
+mac_install --uninstall
 check "macos uninstall removes the wrapper" failed bin_works
+check "macos uninstall removes the app" failed test -e "$app"
+
+new_home
+mkdir -p "$TEST_HOME/Applications/Aseprite.app/theirs"
+mac_install
+check "macos leaves someone else's app alone" test -d "$TEST_HOME/Applications/Aseprite.app/theirs"
+check "macos command still works next to it" test -x "$TEST_HOME/.local/share/aseprite-installer/versions/v2.0.0/aseprite"
+mac_install --uninstall
+check "macos uninstall leaves it too" test -d "$TEST_HOME/Applications/Aseprite.app/theirs"
 
 new_home
 FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 run_install --ref fake-auto
